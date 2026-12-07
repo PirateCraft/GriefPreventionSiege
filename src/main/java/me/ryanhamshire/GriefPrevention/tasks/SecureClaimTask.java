@@ -47,6 +47,7 @@ public class SecureClaimTask implements Runnable
             //lock the doors
             Claim claim = this.siegeData.claims.get(i);
             claim.doorsOpen = false;
+            claim.siegeWinnerId = null;
 
             //eject bad guys
             @SuppressWarnings("unchecked")

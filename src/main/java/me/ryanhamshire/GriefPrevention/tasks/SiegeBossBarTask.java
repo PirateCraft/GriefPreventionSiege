@@ -4,6 +4,7 @@ import me.ryanhamshire.GriefPrevention.GriefPrevention;
 import me.ryanhamshire.GriefPrevention.data.DataStore;
 import me.ryanhamshire.GriefPrevention.data.SiegeData;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
@@ -32,9 +33,9 @@ public class SiegeBossBarTask implements Runnable
         this.attackerName = attackerName;
         this.defenderName = defenderName;
 
-        attackerTitle = GriefPrevention.instance.config_piratecraft_siege_attacker_bossbar_title.replace("{defender}", defenderName);
-        defenderTitle = GriefPrevention.instance.config_piratecraft_siege_defender_bossbar_title.replace("{attacker}", attackerName);
-        attenderTitle = GriefPrevention.instance.config_piratecraft_siege_attender_bossbar_title.replace("{defender}", defenderName);
+        attackerTitle = color(GriefPrevention.instance.config_piratecraft_siege_attacker_bossbar_title).replace("{defender}", defenderName);
+        defenderTitle = color(GriefPrevention.instance.config_piratecraft_siege_defender_bossbar_title).replace("{attacker}", attackerName);
+        attenderTitle = color(GriefPrevention.instance.config_piratecraft_siege_attender_bossbar_title).replace("{defender}", defenderName);
 
 
         this.attackerBossBar = Bukkit.createBossBar(attackerTitle, BarColor.YELLOW, BarStyle.SOLID);
@@ -51,6 +52,11 @@ public class SiegeBossBarTask implements Runnable
         });
     }
 
+    private static String color(String text)
+    {
+        return ChatColor.translateAlternateColorCodes('&', text);
+    }
+
     @Override
     public void run()
     {
@@ -58,14 +64,16 @@ public class SiegeBossBarTask implements Runnable
         attackerBossBar.setTitle(attackerTitle.replace("{time}", time + " minutes"));
         defenderBossBar.setTitle(defenderTitle.replace("{time}", time + " minutes"));
         attenderBossBar.setTitle(attenderTitle.replace("{time}", time + " minutes"));
-        double progress = (double) ((time * 100) / GriefPrevention.instance.config_piratecraft_siege_duration) / 100;
+        int duration = Math.max(1, GriefPrevention.instance.config_piratecraft_siege_duration);
+        double progress = Math.max(0.0, Math.min(1.0, (double) time / duration));
         attackerBossBar.setProgress(progress);
         defenderBossBar.setProgress(progress);
-        attackerBossBar.setProgress(progress);
-        if (time == 0)
+        attenderBossBar.setProgress(progress);
+        if (time <= 0)
         {
             DataStore dataStore = GriefPrevention.instance.dataStore;
-            dataStore.endSiege(siegeData, attackerName, defenderName, null, true);
+            //time is up: the defender held out and wins
+            dataStore.endSiege(siegeData, defenderName, attackerName, null, true);
         }
     }
 

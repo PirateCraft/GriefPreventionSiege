@@ -108,6 +108,8 @@ public class Claim
 
     //following a siege, buttons/levers are unlocked temporarily.  this represents that state
     public boolean doorsOpen = false;
+    //winner of the last siege on this claim, the only player who may break blocks while doorsOpen is set
+    public UUID siegeWinnerId = null;
 
     //whether or not this is an administrative claim
     //administrative claims are created and maintained by players with the griefprevention.adminclaims permission.
@@ -285,6 +287,7 @@ public class Claim
         this.children = new ArrayList<>(claim.children);
         this.siegeData = claim.siegeData;
         this.doorsOpen = claim.doorsOpen;
+        this.siegeWinnerId = claim.siegeWinnerId;
     }
 
     //measurements.  all measurements are in blocks
@@ -576,8 +579,10 @@ public class Claim
             {
                 return () -> GriefPrevention.instance.dataStore.getMessage(Messages.NoBuildPvP);
             }
-            else if (playerData.siegeData != null)
+            else if (playerData.siegeData != null && this.siegeData == playerData.siegeData
+                    && playerData.siegeData.claims.contains(this))
             {
+                //lets siege participants past the trust check in the besieged claim only; SiegeEventHandler then limits them to siege blocks
                 return null;
             }
 

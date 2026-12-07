@@ -1166,11 +1166,48 @@ public abstract class DataStore
         siegeData.checkupTaskID = GriefPrevention.instance.getServer().getScheduler().scheduleSyncDelayedTask(GriefPrevention.instance, task, 20L * 30);
     }
 
+    private static final java.util.regex.Pattern SAFE_PLAYER_NAME = java.util.regex.Pattern.compile("[A-Za-z0-9_]+");
+
+    private static String formatDuration(long millis)
+    {
+        long totalSeconds = Math.max(0, millis / 1000);
+        return String.format("%02d:%02d", totalSeconds / 60, totalSeconds % 60);
+    }
+
+    private void runSiegeEndedCommands(String winnerName, String loserName, String startedText, String endedText, long timeTaken)
+    {
+        if (winnerName == null || loserName == null
+                || !SAFE_PLAYER_NAME.matcher(winnerName).matches() || !SAFE_PLAYER_NAME.matcher(loserName).matches())
+        {
+            GriefPrevention.AddLogEntry("Skipped siege end commands: unsafe or missing player name (winner=" + winnerName + ", loser=" + loserName + ")");
+            return;
+        }
+
+        String durationText = formatDuration(timeTaken);
+        for (String template : GriefPrevention.instance.config_piratecraft_siege_siege_ended_commands)
+        {
+            if (template == null || template.isBlank()) continue;
+            String command = template
+                    .replace("{winner}", winnerName)
+                    .replace("{loser}", loserName)
+                    .replace("{timestamp_started}", startedText)
+                    .replace("{timestamp_ended}", endedText)
+                    .replace("{time_taken}", durationText);
+            try
+            {
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+            }
+            catch (Exception exception)
+            {
+                GriefPrevention.AddLogEntry("Siege end command failed: " + command + " (" + exception + ")");
+            }
+        }
+    }
+
     //ends a siege
     //either winnerName or loserName can be null, but not both
     synchronized public void endSiege(@NotNull SiegeData siegeData, String winnerName, String loserName, List<ItemStack> drops, boolean timeUp)
     {
-        SimpleDateFormat timeTakenFormat = new SimpleDateFormat("mm:ss");
         SimpleDateFormat startEndFormat = new SimpleDateFormat("MMM dd, yyyy - hh:mm:ss aaa");
         long timeEnded = System.currentTimeMillis();
         boolean grantAccess = false;
@@ -1201,24 +1238,17 @@ public abstract class DataStore
             }
         }
 
-        String finalWinnerName = winnerName;
-        String finalLoserName = loserName;
         long timeTaken = timeEnded - siegeData.getTimeStarted();
-        GriefPrevention.instance.config_piratecraft_siege_siege_ended_commands.forEach(command -> {
-            command = command
-                    .replace("{winner}", finalWinnerName)
-                    .replace("{loser}", finalLoserName)
-                    .replace("{timestamp_started}", startEndFormat.format(siegeData.getTimeStarted()))
-                    .replace("{timestamp_ended}", startEndFormat.format(timeEnded))
-                    .replace("{time_taken}", timeTakenFormat.format(timeTaken));
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
-        });
+        String startedText = startEndFormat.format(siegeData.getTimeStarted());
+        String endedText = startEndFormat.format(timeEnded);
 
         //if the attacker won, plan to open the doors for looting
         if (!timeUp && siegeData.attacker.getName().equals(winnerName))
         {
             grantAccess = true;
         }
+        final String attackerName = siegeData.attacker.getName();
+        final String defenderName = siegeData.defender.getName();
 
         PlayerData attackerData = this.getPlayerData(siegeData.attacker.getUniqueId());
         attackerData.siegeData = null;
@@ -1243,19 +1273,24 @@ public abstract class DataStore
             if (grantAccess)
             {
                 claim.doorsOpen = true;
+                claim.siegeWinnerId = siegeData.attacker.getUniqueId();
             }
         }
 
         //cancel the siege checkup task
         GriefPrevention.instance.getServer().getScheduler().cancelTask(siegeData.checkupTaskID);
+
+        //run the configured commands only now that the siege state is cleaned up, so a failing command cannot leave players in siege
+        runSiegeEndedCommands(winnerName, loserName, startedText, endedText, timeTaken);
+
         if (timeUp) {
-            GriefPrevention.instance.getServer().broadcastMessage(GriefPrevention.instance.config_piratecraft_siege_times_up.replace("{attacker}", winnerName).replace("{defender}", loserName));
+            GriefPrevention.instance.getServer().broadcastMessage(ChatColor.translateAlternateColorCodes('&', GriefPrevention.instance.config_piratecraft_siege_times_up).replace("{attacker}", attackerName).replace("{defender}", defenderName));
             return;
         }
         //notify everyone who won and lost
         if (winnerName != null && loserName != null)
         {
-            GriefPrevention.instance.getServer().broadcastMessage(GriefPrevention.instance.config_piratecraft_siege_defender_defeated.replace("{attacker}", winnerName).replace("{defender}", loserName));
+            GriefPrevention.instance.getServer().broadcastMessage(ChatColor.translateAlternateColorCodes('&', GriefPrevention.instance.config_piratecraft_siege_defender_defeated).replace("{attacker}", winnerName).replace("{defender}", loserName));
         }
 
         //if the claim should be opened to looting
