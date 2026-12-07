@@ -268,19 +268,13 @@ public class GriefPrevention extends JavaPlugin
 
     //PirateCraft custom configuration
     public List<String> config_piratecraft_siege_blocks_breakable_after_win;
-    public int config_piratecraft_siege_attacker_claim_cooldown;
-    public int config_piratecraft_siege_attacker_defender_cooldown;
-    public int config_piratecraft_siege_general_defender_cooldown;
+    public Set<Material> config_piratecraft_siege_blocks_breakable_after_win_materials = EnumSet.noneOf(Material.class);
     public int config_piratecraft_siege_duration;
     public String config_piratecraft_siege_defender_defeated;
-    public String config_piratecraft_siege_attacker_defeated;
-    public String config_piratecraft_siege_defender_left;
-    public String config_piratecraft_siege_attacker_left;
     public String config_piratecraft_siege_times_up;
     public String config_piratecraft_siege_attacker_bossbar_title;
     public String config_piratecraft_siege_defender_bossbar_title;
     public String config_piratecraft_siege_attender_bossbar_title;
-    public String config_piratecraft_siege_siege_won_bossbar_title;
     public List<String> config_piratecraft_siege_siege_ended_commands;
 
 
@@ -832,27 +826,26 @@ public class GriefPrevention extends JavaPlugin
         //PirateCraft custom configuration
         List<String> breakableBlocksAfterWin = new ArrayList<>();
         breakableBlocksAfterWin.add(Material.CACTUS.name());
-        this.config_piratecraft_siege_blocks_breakable_after_win = (List<String>) config.getList("GriefPrevention.PirateCraft.Siege.BlocksBreakableAfterWin", breakableBlocksAfterWin);
+        this.config_piratecraft_siege_blocks_breakable_after_win = config.isList("GriefPrevention.PirateCraft.Siege.BlocksBreakableAfterWin")
+                ? config.getStringList("GriefPrevention.PirateCraft.Siege.BlocksBreakableAfterWin")
+                : breakableBlocksAfterWin;
+        this.config_piratecraft_siege_blocks_breakable_after_win_materials = parseMaterialListFromConfig(this.config_piratecraft_siege_blocks_breakable_after_win);
 
-        this.config_piratecraft_siege_attacker_claim_cooldown = config.getInt("GriefPrevention.PirateCraft.Siege.AttackerClaimCooldown", 3600000);
-        this.config_piratecraft_siege_attacker_defender_cooldown = config.getInt("GriefPrevention.PirateCraft.Siege.AttackerDefenderCooldown", 36000000);
-        this.config_piratecraft_siege_general_defender_cooldown = config.getInt("GriefPrevention.PirateCraft.Siege.GeneralDefenderCooldown", 900000);
 
-        this.config_piratecraft_siege_duration = config.getInt("GriefPrevention.PirateCraft.Siege.Duration", 20);
+        this.config_piratecraft_siege_duration = Math.max(1, config.getInt("GriefPrevention.PirateCraft.Siege.Duration", 20));
 
-        this.config_piratecraft_siege_defender_defeated = config.getString("GriefPrevention.PirateCraft.Siege.DefenderDefeated", "&6{attacker} defeated {defender} in siege warfare!").replace("&", "§");
-        this.config_piratecraft_siege_attacker_defeated = config.getString("GriefPrevention.PirateCraft.Siege.AttackerDefeated", "&c{attacker} has died and {defender} is now free from siege!").replace("&", "§");
-        this.config_piratecraft_siege_attacker_left = config.getString("GriefPrevention.PirateCraft.Siege.AttackerLeft", "&cThe siege by {attacker} against {defender} is over. {attacker} left.").replace("&", "§");
-        this.config_piratecraft_siege_times_up = config.getString("GriefPrevention.PirateCraft.Siege.TimesUp", "&cThe siege by {attacker} against {defender} is over. Times up.").replace("&", "§");
+        this.config_piratecraft_siege_defender_defeated = config.getString("GriefPrevention.PirateCraft.Siege.DefenderDefeated", "&6{attacker} defeated {defender} in siege warfare!");
+        this.config_piratecraft_siege_times_up = config.getString("GriefPrevention.PirateCraft.Siege.TimesUp", "&cThe siege by {attacker} against {defender} is over. Times up.");
 
-        this.config_piratecraft_siege_attacker_bossbar_title = config.getString("GriefPrevention.PirateCraft.Siege.AttackerBossbarTitle", "&c{attacker}'s siege on you, {time} left").replace("&", "§");
-        this.config_piratecraft_siege_defender_bossbar_title = config.getString("GriefPrevention.PirateCraft.Siege.DefenderBossbarTitle", "&cYour siege on {defender}, {time} left").replace("&", "§");
-        this.config_piratecraft_siege_attender_bossbar_title = config.getString("GriefPrevention.PirateCraft.Siege.AttenderBossbarTitle", "&cSiege on {defender}, {time} left").replace("&", "§");
-        this.config_piratecraft_siege_siege_won_bossbar_title = config.getString("GriefPrevention.PirateCraft.Siege.SiegeWonBossBarTitle", "&cLooting time left: {time}").replace("&", "§");
+        this.config_piratecraft_siege_attacker_bossbar_title = config.getString("GriefPrevention.PirateCraft.Siege.AttackerBossbarTitle", "&cYour siege on {defender}, {time} left");
+        this.config_piratecraft_siege_defender_bossbar_title = config.getString("GriefPrevention.PirateCraft.Siege.DefenderBossbarTitle", "&c{attacker}'s siege on you, {time} left");
+        this.config_piratecraft_siege_attender_bossbar_title = config.getString("GriefPrevention.PirateCraft.Siege.AttenderBossbarTitle", "&cSiege on {defender}, {time} left");
 
         List<String> commandsList = new ArrayList<>();
         commandsList.add("say Winner: {winner}, Loser: {loser}, Start: {timestamp_started}, Stop: {timestamp_ended}, Taken: {time_taken}");
-        this.config_piratecraft_siege_siege_ended_commands = (List<String>) config.getList("GriefPrevention.PirateCraft.Siege.SiegeEndedCommands", commandsList);
+        this.config_piratecraft_siege_siege_ended_commands = config.isList("GriefPrevention.PirateCraft.Siege.SiegeEndedCommands")
+                ? config.getStringList("GriefPrevention.PirateCraft.Siege.SiegeEndedCommands")
+                : commandsList;
 
         //claims mode by world
         for (World world : this.config_claims_worldModes.keySet())
@@ -999,19 +992,12 @@ public class GriefPrevention extends JavaPlugin
 
         //PirateCraft custom configuration
         outConfig.set("GriefPrevention.PirateCraft.Siege.BlocksBreakableAfterWin", this.config_piratecraft_siege_blocks_breakable_after_win);
-        outConfig.set("GriefPrevention.PirateCraft.Siege.AttackerClaimCooldown", this.config_piratecraft_siege_attacker_claim_cooldown);
-        outConfig.set("GriefPrevention.PirateCraft.Siege.AttackerDefenderCooldown", this.config_piratecraft_siege_attacker_defender_cooldown);
-        outConfig.set("GriefPrevention.PirateCraft.Siege.GeneralDefenderCooldown", this.config_piratecraft_siege_general_defender_cooldown);
         outConfig.set("GriefPrevention.PirateCraft.Siege.Duration", this.config_piratecraft_siege_duration);
         outConfig.set("GriefPrevention.PirateCraft.Siege.DefenderDefeated", this.config_piratecraft_siege_defender_defeated);
-        outConfig.set("GriefPrevention.PirateCraft.Siege.AttackerDefeated", this.config_piratecraft_siege_attacker_defeated);
-        outConfig.set("GriefPrevention.PirateCraft.Siege.DefenderLeft", this.config_piratecraft_siege_defender_left);
-        outConfig.set("GriefPrevention.PirateCraft.Siege.AttackerLeft", this.config_piratecraft_siege_attacker_left);
         outConfig.set("GriefPrevention.PirateCraft.Siege.TimesUp", this.config_piratecraft_siege_times_up);
-        outConfig.set("GriefPrevention.PirateCraft.Siege.DefenderBossbarTitle", this.config_piratecraft_siege_attacker_bossbar_title);
-        outConfig.set("GriefPrevention.PirateCraft.Siege.AttackerBossbarTitle", this.config_piratecraft_siege_defender_bossbar_title);
+        outConfig.set("GriefPrevention.PirateCraft.Siege.DefenderBossbarTitle", this.config_piratecraft_siege_defender_bossbar_title);
+        outConfig.set("GriefPrevention.PirateCraft.Siege.AttackerBossbarTitle", this.config_piratecraft_siege_attacker_bossbar_title);
         outConfig.set("GriefPrevention.PirateCraft.Siege.AttenderBossbarTitle", this.config_piratecraft_siege_attender_bossbar_title);
-        outConfig.set("GriefPrevention.PirateCraft.Siege.SiegeWonBossBarTitle", this.config_piratecraft_siege_siege_won_bossbar_title);
         outConfig.set("GriefPrevention.PirateCraft.Siege.SiegeEndedCommands", this.config_piratecraft_siege_siege_ended_commands);
 
 
@@ -3595,10 +3581,6 @@ public class GriefPrevention extends JavaPlugin
             //cache the claim for later reference
             playerData.lastClaim = claim;
 
-            //after siege -> doors are open -> attacker can break blocks //Piratecraft
-            if (claim.doorsOpen && config_piratecraft_siege_blocks_breakable_after_win.contains(breakEvent.getBlock().getType().name())) {
-                return null;
-            }
             Supplier<String> cancel = claim.checkPermission(player, ClaimPermission.Build, breakEvent);
             //if not in the wilderness, then apply claim rules (permissions, etc)
             if (cancel != null && breakEvent != null)
@@ -3609,6 +3591,15 @@ public class GriefPrevention extends JavaPlugin
                 {
                     cancel = null;
                 }
+            }
+
+            //after a siege the winner may break the configured blocks in the besieged claim while its doors are open,
+            //unless another plugin has already cancelled the event
+            if (cancel != null && breakEvent != null && !breakEvent.isCancelled()
+                    && claim.doorsOpen && player.getUniqueId().equals(claim.siegeWinnerId)
+                    && config_piratecraft_siege_blocks_breakable_after_win_materials.contains(breakEvent.getBlock().getType()))
+            {
+                cancel = null;
             }
 
             if (cancel == null) return null;
